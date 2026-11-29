@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { PersonId, ShoppingItem, Todo } from '../model/types';
 import { PEOPLE, PERSON, pv } from '../model/persons';
 import { newId, repo, setDevice, useDevice, useList } from '../data';
-import { capitalize, splitItems } from '../lib/parser';
+import { capitalize } from '../lib/parser';
+import { describeItem, formatPrice, formatQty, parseItems } from '../lib/shopItem';
 import { shortDate, todayStr } from '../lib/dates';
 import { useApp } from '../components/AppContext';
 import { Icon } from '../components/Icon';
@@ -31,6 +32,22 @@ function CheckRow({
       </button>
       <span className="txt">{text}</span>
       <button className="iconbtn del" onClick={onDelete} aria-label={`${text} löschen`}><Icon name="x" size="s" /></button>
+    </li>
+  );
+}
+
+function ShopRow({ i, onToggle, onEdit }: { i: ShoppingItem; onToggle: () => void; onEdit: () => void }) {
+  const q = formatQty(i.qty, i.unit);
+  return (
+    <li className={`item shop${i.done ? ' done' : ''}`}>
+      <button className="cbtn" onClick={onToggle} role="checkbox" aria-checked={i.done} aria-label={i.text}>
+        <span className="cbox">{i.done && <Icon name="check" size="s" />}</span>
+      </button>
+      <button className="txt" onClick={onEdit} aria-label={`${describeItem(i)} bearbeiten`}>
+        {q && <span className="qty">{q}</span>}
+        <span className="nm">{i.text}</span>
+      </button>
+      {i.price !== undefined && <span className="price">{formatPrice(i.price)}</span>}
     </li>
   );
 }
@@ -64,13 +81,15 @@ export function Einkauf() {
   const mine = items.filter((i) => i.storeId === current.id);
   const open = mine.filter((i) => !i.done).sort((a, b) => a.updatedAt - b.updatedAt);
   const done = mine.filter((i) => i.done);
+  const priced = open.filter((i) => i.price !== undefined);
+  const sum = priced.reduce((acc, i) => acc + (i.price ?? 0), 0);
 
   const toggle = (i: ShoppingItem) => repo.put('items', { ...i, done: !i.done });
   const add = (e: FormEvent) => {
     e.preventDefault();
-    const parts = splitItems(text);
-    if (!parts.length) return;
-    parts.forEach((t) => repo.put('items', { id: newId(), storeId: current.id, text: t, done: false, ownerId: me, updatedAt: 0 }));
+    const drafts = parseItems(text);
+    if (!drafts.length) return;
+    drafts.forEach((d) => repo.put('items', { id: newId(), storeId: current.id, done: false, ownerId: me, updatedAt: 0, ...d }));
     setText('');
     input.current?.focus();
   };
@@ -94,22 +113,28 @@ export function Einkauf() {
       <section className="card">
         <ul className="items">
           {open.map((i) => (
-            <CheckRow key={i.id} done={false} text={i.text} onToggle={() => toggle(i)} onDelete={() => repo.remove('items', i.id)} />
+            <ShopRow key={i.id} i={i} onToggle={() => toggle(i)} onEdit={() => openSheet({ type: 'item', id: i.id })} />
           ))}
           {!open.length && <li className="empty" style={{ padding: '10px 4px' }}>Die Liste für {current.name} ist leer.</li>}
         </ul>
+        {priced.length > 0 && (
+          <div className="sumrow">
+            <span>Summe{priced.length < open.length ? ` (${priced.length} von ${open.length} mit Preis)` : ''}</span>
+            <span className="price">ca. {formatPrice(sum)}</span>
+          </div>
+        )}
         <form className="addrow" onSubmit={add}>
           <input
             ref={input}
             id="item-new"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Artikel hinzufügen"
+            placeholder="z. B. 2 Milch 1,29"
             aria-label={`Artikel für ${current.name} hinzufügen`}
             autoComplete="off"
             enterKeyHint="done"
           />
-          <button className="iconbtn" type="submit" aria-label="Hinzufügen" style={{ background: 'var(--bg)' }}><Icon name="plus" /></button>
+          <button className="iconbtn" type="submit" aria-label="Hinzufügen"><Icon name="plus" /></button>
           <button type="button" className="mic-s" onClick={() => openSheet({ type: 'voice', mode: 'shop', storeId: current.id })} aria-label="Per Sprache hinzufügen">
             <Icon name="mic" />
           </button>
@@ -131,7 +156,7 @@ export function Einkauf() {
           </div>
           <ul className="items">
             {done.map((i) => (
-              <CheckRow key={i.id} done text={i.text} onToggle={() => toggle(i)} onDelete={() => repo.remove('items', i.id)} />
+              <ShopRow key={i.id} i={i} onToggle={() => toggle(i)} onEdit={() => openSheet({ type: 'item', id: i.id })} />
             ))}
           </ul>
         </section>

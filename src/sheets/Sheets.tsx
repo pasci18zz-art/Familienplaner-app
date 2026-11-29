@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import type { CalendarEvent, EventIcon, Target } from '../model/types';
+import type { CalendarEvent, EventIcon, ShoppingItem, Target } from '../model/types';
+import { UNITS } from '../lib/shopItem';
 import { EVENT_ICONS, PERSON, TARGETS, pv } from '../model/persons';
 import { newId, repo, storeIdFor, useDevice, useList } from '../data';
 import { canEdit, eventsOn, isHidden } from '../lib/events';
@@ -281,6 +282,82 @@ export function StoresSheet() {
         </form>
         <button className="btn" onClick={closeSheet}>Fertig</button>
       </div>
+    </>
+  );
+}
+
+/* ---------- Einkaufsartikel bearbeiten ---------- */
+
+export function ItemSheet({ id }: { id: string }) {
+  const { closeSheet, toast } = useApp();
+  const item = useList('items').find((i) => i.id === id);
+  const stores = useSortedStores();
+  const [text, setText] = useState(item?.text ?? '');
+  const [qty, setQty] = useState(item?.qty !== undefined ? String(item.qty).replace('.', ',') : '');
+  const [unit, setUnit] = useState(item?.unit ?? '');
+  const [price, setPrice] = useState(item?.price !== undefined ? item.price.toFixed(2).replace('.', ',') : '');
+  const [storeId, setStoreId] = useState(item?.storeId ?? '');
+
+  if (!item) {
+    return (
+      <>
+        <SheetHead title="Artikel" />
+        <div className="empty">Dieser Artikel wurde gelöscht.</div>
+      </>
+    );
+  }
+  const num = (s: string) => {
+    const n = parseFloat(s.replace(',', '.'));
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  };
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t) return;
+    const next: ShoppingItem = { ...item, text: t, storeId };
+    const q = num(qty);
+    const p = num(price);
+    if (q !== undefined) next.qty = q; else delete next.qty;
+    if (unit) next.unit = unit; else delete next.unit;
+    if (p !== undefined) next.price = Math.round(p * 100) / 100; else delete next.price;
+    void repo.put('items', next);
+    closeSheet();
+    if (storeId !== item.storeId) toast(`Verschoben zu ${stores.find((s) => s.id === storeId)?.name ?? ''}`);
+  };
+  return (
+    <>
+      <SheetHead title="Artikel bearbeiten" />
+      <form className="stack" onSubmit={save}>
+        <div className="field"><label htmlFor="it-text">Was?</label><input id="it-text" value={text} onChange={(e) => setText(e.target.value)} /></div>
+        <div className="grid3">
+          <div className="field"><label htmlFor="it-qty">Menge</label><input id="it-qty" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="1" /></div>
+          <div className="field">
+            <label htmlFor="it-unit">Einheit</label>
+            <select id="it-unit" value={unit} onChange={(e) => setUnit(e.target.value)}>
+              <option value="">–</option>
+              {Object.entries(UNITS).map(([k, [one]]) => <option key={k} value={k}>{one}</option>)}
+            </select>
+          </div>
+          <div className="field"><label htmlFor="it-price">Preis €</label><input id="it-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0,00" /></div>
+        </div>
+        <div className="field">
+          <span className="lbl">Geschäft</span>
+          <div className="radios">
+            {stores.map((s) => (
+              <label key={s.id}>
+                <input type="radio" name="it-store" checked={storeId === s.id} onChange={() => setStoreId(s.id)} />
+                <span>{s.name}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn danger" onClick={() => { void repo.remove('items', item.id); closeSheet(); toast('Artikel gelöscht'); }}>
+            <Icon name="trash" size="s" />Löschen
+          </button>
+          <button type="submit" className="btn primary"><Icon name="check" size="s" />Speichern</button>
+        </div>
+      </form>
     </>
   );
 }

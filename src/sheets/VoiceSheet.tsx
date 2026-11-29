@@ -4,7 +4,8 @@ import { PEOPLE, PERSON, TARGETS } from '../model/persons';
 import { newId, repo, setDevice, useDevice, useList } from '../data';
 import { eventsOn, isHidden } from '../lib/events';
 import { longDate, todayStr } from '../lib/dates';
-import { VOICE_EXAMPLES, capitalize, guessIcon, parseBest, splitItems, type ParseResult } from '../lib/parser';
+import { VOICE_EXAMPLES, capitalize, guessIcon, parseBest, type ParseResult } from '../lib/parser';
+import { UNITS, parseItems } from '../lib/shopItem';
 import { listen, speechSupported, SpeechError, type Listening } from '../lib/speech';
 import { useApp } from '../components/AppContext';
 import { Icon } from '../components/Icon';
@@ -229,7 +230,7 @@ function ResultCard({
     case 'event':
       return <EventConfirm res={res} actions={actions} onSaved={() => done('Termin gespeichert')} />;
     case 'shop':
-      return <ShopConfirm res={res} actions={actions} onSaved={(n) => done(n === 1 ? 'Auf die Liste gesetzt' : `${n} Artikel auf die Liste gesetzt`)} />;
+      return <ShopConfirm res={res} actions={actions} onSaved={(n) => (n ? done(n === 1 ? 'Auf die Liste gesetzt' : `${n} Artikel auf die Liste gesetzt`) : closeSheet())} />;
     case 'todo':
       return <TodoConfirm res={res} actions={actions} onSaved={() => done('Aufgabe gespeichert')} />;
     case 'note':
@@ -274,7 +275,7 @@ function ResultCard({
             <button className="tint-blue" onClick={() => onAssign({ kind: 'event', title: text, date: todayStr(), allDay: true, person: me, icon: guessIcon(text) })}>
               <Icon name="week" />Termin
             </button>
-            <button className="tint-green" onClick={() => onAssign({ kind: 'shop', items: splitItems(text), storeId: currentStore })}>
+            <button className="tint-green" onClick={() => onAssign({ kind: 'shop', items: parseItems(text).map((d) => ({ ...d, storeId: currentStore })), storeId: currentStore })}>
               <Icon name="cart" />Einkauf
             </button>
             <button className="tint-violet" onClick={() => onAssign({ kind: 'todo', text, person: me })}>
@@ -326,38 +327,81 @@ function EventConfirm({ res, actions, onSaved }: { res: Extract<ParseResult, { k
   );
 }
 
+interface DraftRow {
+  key: string;
+  text: string;
+  qty: string;
+  unit: string;
+  price: string;
+  storeId: string;
+}
+
 function ShopConfirm({ res, actions, onSaved }: { res: Extract<ParseResult, { kind: 'shop' }>; actions: ReactNode; onSaved: (n: number) => void }) {
   const { me } = useApp();
   const stores = useSortedStores();
-  const [items, setItems] = useState(res.items.join(', '));
-  const [storeId, setStoreId] = useState(stores.some((s) => s.id === res.storeId) ? res.storeId : stores[0]?.id ?? '');
+  const fallback = stores.some((s) => s.id === res.storeId) ? res.storeId : stores[0]?.id ?? '';
+  const [rows, setRows] = useState<DraftRow[]>(() =>
+    res.items.map((d, i) => ({
+      key: `${i}-${d.text}`,
+      text: d.text,
+      qty: d.qty !== undefined ? String(d.qty).replace('.', ',') : '',
+      unit: d.unit ?? '',
+      price: d.price !== undefined ? d.price.toFixed(2).replace('.', ',') : '',
+      storeId: stores.some((s) => s.id === d.storeId) ? d.storeId : fallback,
+    })),
+  );
+  const set = (i: number, patch: Partial<DraftRow>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const num = (v: string) => {
+    const n = parseFloat(v.replace(',', '.'));
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  };
+  const storeNames = [...new Set(rows.map((r) => stores.find((s) => s.id === r.storeId)?.name).filter(Boolean))];
+
   return (
     <form
       className="card confirm"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!storeId) return;
-        const list = splitItems(items);
-        list.forEach((t) => repo.put('items', { id: newId(), storeId, text: t, done: false, ownerId: me, updatedAt: 0 }));
-        setDevice({ lastStore: storeId });
-        onSaved(list.length);
+        const valid = rows.filter((r) => r.text.trim() && r.storeId);
+        valid.forEach((r) => {
+          const q = num(r.qty);
+          const p = num(r.price);
+          void repo.put('items', {
+            id: newId(), storeId: r.storeId, text: r.text.trim(), done: false, ownerId: me, updatedAt: 0,
+            ...(q !== undefined ? { qty: q } : {}),
+            ...(r.unit ? { unit: r.unit } : {}),
+            ...(p !== undefined ? { price: Math.round(p * 100) / 100 } : {}),
+          });
+        });
+        if (valid[0]) setDevice({ lastStore: valid[valid.length - 1].storeId });
+        onSaved(valid.length);
       }}
     >
-      <div className="kind tint-green"><span className="ic"><Icon name="cart" /></span>Auf den Einkaufszettel?</div>
-      <div className="field"><label htmlFor="v-items">Artikel (mit Komma getrennt)</label><input id="v-items" value={items} onChange={(e) => setItems(e.target.value)} /></div>
-      <div className="field">
-        <span className="lbl">Geschäft</span>
-        <div className="radios">
-          {stores.map((s) => (
-            <label key={s.id}>
-              <input type="radio" name="v-store" checked={storeId === s.id} onChange={() => setStoreId(s.id)} />
-              <span>{s.name}</span>
-            </label>
-          ))}
+      <div className="kind tint-green"><span className="ic"><Icon name="cart" /></span>{rows.length === 1 ? 'Auf den Einkaufszettel?' : `${rows.length} Artikel auf den Einkaufszettel?`}</div>
+      {storeNames.length > 0 && <div className="muted small" style={{ fontWeight: 700, marginTop: -4 }}>{storeNames.join(' · ')}</div>}
+      {rows.map((r, i) => (
+        <div key={r.key} className="draft">
+          <div className="row">
+            <input aria-label="Artikel" value={r.text} onChange={(e) => set(i, { text: e.target.value })} />
+            <button type="button" className="iconbtn plain" onClick={() => setRows((x) => x.filter((_, j) => j !== i))} aria-label={`${r.text} entfernen`}>
+              <Icon name="x" size="s" />
+            </button>
+          </div>
+          <div className="draft-grid">
+            <input aria-label="Menge" inputMode="decimal" placeholder="Anz." value={r.qty} onChange={(e) => set(i, { qty: e.target.value })} />
+            <select aria-label="Einheit" value={r.unit} onChange={(e) => set(i, { unit: e.target.value })}>
+              <option value="">Einheit</option>
+              {Object.entries(UNITS).map(([k, [one]]) => <option key={k} value={k}>{one}</option>)}
+            </select>
+            <input aria-label="Preis in Euro" inputMode="decimal" placeholder="€" value={r.price} onChange={(e) => set(i, { price: e.target.value })} />
+            <select aria-label="Geschäft" value={r.storeId} onChange={(e) => set(i, { storeId: e.target.value })}>
+              {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </div>
         </div>
-      </div>
+      ))}
       {res.unknownStore && <div className="muted small">„{res.unknownStore}“ kenne ich nicht. Bitte Geschäft wählen.</div>}
-      {actions}
+      {rows.length > 0 ? actions : <button type="button" className="btn" onClick={() => onSaved(0)}>Schließen</button>}
     </form>
   );
 }

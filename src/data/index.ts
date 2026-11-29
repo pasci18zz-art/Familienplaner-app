@@ -41,16 +41,19 @@ export async function seedIfEmpty(owner: PersonId) {
 
 export type DeviceMode = 'auto' | 'phone' | 'tablet';
 export type ThemeMode = 'auto' | 'light' | 'dark';
+export type XmasMode = 'auto' | 'on' | 'off';
 export interface DeviceSettings {
   me: PersonId | null;
   mode: DeviceMode;
   theme: ThemeMode;
+  /** Weihnachtsmodus: auto = Adventszeit bis 6. Januar */
+  xmas: XmasMode;
   privateDefault: boolean;
   lastStore: string | null;
 }
 
 const DEVICE_KEY = 'device';
-let device: DeviceSettings = { me: null, mode: 'auto', theme: 'auto', privateDefault: false, lastStore: null };
+let device: DeviceSettings = { me: null, mode: 'auto', theme: 'auto', xmas: 'auto', privateDefault: false, lastStore: null };
 const deviceListeners = new Set<() => void>();
 
 export async function loadDevice() {

@@ -61,6 +61,12 @@ export interface ShoppingItem extends Entity {
   storeId: string;
   text: string;
   done: boolean;
+  /** Menge, z. B. 2 */
+  qty?: number;
+  /** Einheit-Schlüssel aus UNITS (packung, l, kg, …) */
+  unit?: string;
+  /** Preis in Euro für die ganze Zeile */
+  price?: number;
 }
 
 export interface Todo extends Entity {

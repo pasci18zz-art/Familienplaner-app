@@ -60,6 +60,7 @@ describe('Urlaub und frei', () => {
 });
 
 describe('Einkauf', () => {
+  const names = (r: ReturnType<typeof p>) => (r.kind === 'shop' ? r.items.map((i) => i.text) : []);
   it.each([
     ['Milch und Eier auf die Lidl-Liste', ['Milch', 'Eier'], 'lidl'],
     ['Milch und Eier auf die Lidl Liste', ['Milch', 'Eier'], 'lidl'],
@@ -70,18 +71,17 @@ describe('Einkauf', () => {
     ['Schreib Toilettenpapier auf den Einkaufszettel', ['Toilettenpapier'], 'aldi'],
     ['Milch ist alle', ['Milch'], 'aldi'],
     ['Füge Bananen zur Edeka Liste hinzu', ['Bananen'], 'edeka'],
-    ['Besorg noch 2 Packungen Kaffee bei Lidl', ['2 Packungen Kaffee'], 'lidl'],
-    ['Wir brauchen zwei Liter Milch', ['2 Liter Milch'], 'aldi'],
+    ['Besorg noch 2 Packungen Kaffee bei Lidl', ['Kaffee'], 'lidl'],
+    ['Wir brauchen zwei Liter Milch', ['Milch'], 'aldi'],
     ['Duschgel und Shampoo für Rossmann', ['Duschgel', 'Shampoo'], 'rossmann'],
     ['Kannst du Milch auf die Einkaufsliste setzen', ['Milch'], 'aldi'],
     ['Schreib Mehl und Zucker auf die Netto Liste', ['Mehl', 'Zucker'], 'netto'],
+    ['Brot mit Körnern bei Edeka', ['Brot mit Körnern'], 'edeka'],
   ])('%s', (s, items, store) => {
     const r = p(s);
     expect(r.kind).toBe('shop');
-    if (r.kind === 'shop') {
-      expect(r.items).toEqual(items);
-      expect(r.storeId).toBe(store);
-    }
+    expect(names(r)).toEqual(items);
+    if (r.kind === 'shop') expect(r.items.every((i) => i.storeId === store)).toBe(true);
   });
 
   it('im Einkaufszettel geöffnet: einfache Aufzählung', () => {
@@ -91,7 +91,64 @@ describe('Einkauf', () => {
 
   it('unbekanntes Geschäft wird gemeldet', () => {
     const r = p('Nudeln auf die Penny Liste');
-    expect(r).toMatchObject({ kind: 'shop', items: ['Nudeln'], unknownStore: 'Penny' });
+    expect(r).toMatchObject({ kind: 'shop', unknownStore: 'Penny' });
+    expect(names(r)).toEqual(['Nudeln']);
+  });
+});
+
+describe('Einkauf: Menge, Preis, Laden', () => {
+  const items = (s: string, extra: Partial<ParseContext> = {}) => {
+    const r = p(s, extra);
+    expect(r.kind).toBe('shop');
+    return r.kind === 'shop' ? r.items : [];
+  };
+  it('Menge, Einheit und Preis', () => {
+    expect(items('Zwei Packungen Milch für 1,29 Euro bei Lidl')).toEqual([
+      { text: 'Milch', qty: 2, unit: 'packung', price: 1.29, storeId: 'lidl' },
+    ]);
+  });
+  it('Preis gilt für die ganze Zeile', () => {
+    expect(items('6 Eier für 2 Euro bei Aldi')).toEqual([{ text: 'Eier', qty: 6, price: 2, storeId: 'aldi' }]);
+  });
+  it('Stückpreis mit "je" wird hochgerechnet', () => {
+    expect(items('Kauf 3 Gurken für je 50 Cent bei Rewe')).toEqual([{ text: 'Gurken', qty: 3, price: 1.5, storeId: 'rewe' }]);
+  });
+  it('Gramm und Euro mit Cent gesprochen', () => {
+    expect(items('500 Gramm Hackfleisch für 3 Euro 49 bei Edeka')).toEqual([
+      { text: 'Hackfleisch', qty: 500, unit: 'g', price: 3.49, storeId: 'edeka' },
+    ]);
+  });
+  it('mehrere Artikel mit Preisen, Komma im Preis bleibt heil', () => {
+    expect(items('Milch für 1,09 €, Butter für 2,19 € und Brot auf die Lidl Liste')).toEqual([
+      { text: 'Milch', price: 1.09, storeId: 'lidl' },
+      { text: 'Butter', price: 2.19, storeId: 'lidl' },
+      { text: 'Brot', storeId: 'lidl' },
+    ]);
+  });
+  it('verschiedene Läden in einem Satz (Laden dahinter)', () => {
+    expect(items('Milch und Eier bei Lidl und Shampoo bei dm')).toEqual([
+      { text: 'Milch', storeId: 'lidl' },
+      { text: 'Eier', storeId: 'lidl' },
+      { text: 'Shampoo', storeId: 'dm' },
+    ]);
+  });
+  it('verschiedene Läden in einem Satz (Laden davor)', () => {
+    expect(items('Bei Aldi 2 Liter Milch und bei Rossmann Zahnpasta für 1,95')).toEqual([
+      { text: 'Milch', qty: 2, unit: 'l', storeId: 'aldi' },
+      { text: 'Zahnpasta', price: 1.95, storeId: 'rossmann' },
+    ]);
+  });
+  it('zweimal / Stückzahl hinten', () => {
+    expect(items('Zweimal Joghurt und Äpfel 6 Stück bei Netto')).toEqual([
+      { text: 'Joghurt', qty: 2, storeId: 'netto' },
+      { text: 'Äpfel', qty: 6, unit: 'stück', storeId: 'netto' },
+    ]);
+  });
+  it('ein Kasten Wasser', () => {
+    expect(items('Ein Kasten Wasser für 4,99 vom Netto')).toEqual([{ text: 'Wasser', qty: 1, unit: 'kasten', price: 4.99, storeId: 'netto' }]);
+  });
+  it('mitbringen', () => {
+    expect(items('Bring bitte vom Lidl 2 Gurken mit')).toEqual([{ text: 'Gurken', qty: 2, storeId: 'lidl' }]);
   });
 });
 

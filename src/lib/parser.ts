@@ -1,5 +1,6 @@
 import type { EventIcon, PersonId, Store, Target } from '../model/types';
 import { addDays, mondayOf, pad, parseYmd, ymd } from './dates';
+import { parseItems, type ItemDraft } from './shopItem';
 
 /**
  * Regelparser für Sprachbefehle (Deutsch).
@@ -10,13 +11,18 @@ import { addDays, mondayOf, pad, parseYmd, ymd } from './dates';
  */
 export type ParseResult =
   | { kind: 'event'; title: string; date: string; endDate?: string; start?: string; end?: string; allDay: boolean; person: Target; icon: EventIcon }
-  | { kind: 'shop'; items: string[]; storeId: string; unknownStore?: string }
+  | { kind: 'shop'; items: ShopDraft[]; storeId: string; unknownStore?: string }
   | { kind: 'todo'; text: string; person: PersonId }
   | { kind: 'note'; text: string }
   | { kind: 'meal'; date: string; text: string }
   | { kind: 'query'; person: Target; date: string }
   | { kind: 'mealQuery'; date: string }
   | { kind: 'unknown'; text: string };
+
+/** Ein Artikel mit Menge, Einheit, Preis und Laden. */
+export interface ShopDraft extends ItemDraft {
+  storeId: string;
+}
 
 export interface ParseContext {
   me: PersonId;
@@ -308,15 +314,44 @@ function storeAliases(s: Store): string[] {
   return [...new Set([n, ...extra])].sort((a, b) => b.length - a.length);
 }
 
-function takeStore(t: Txt, stores: Store[]): string | null {
+interface StoreMention {
+  index: number;
+  len: number;
+  storeId: string;
+}
+
+/** Findet alle Läden im Satz (mit "bei", "vom", "auf die … Liste" usw.). */
+function findStores(l: string, stores: Store[]): StoreMention[] {
+  const found: StoreMention[] = [];
+  const overlaps = (i: number, n: number) => found.some((f) => i < f.index + f.len && f.index < i + n);
   for (const s of stores) {
     for (const a of storeAliases(s)) {
       const pat = a.split(/[\s-]+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s-]*');
-      const m = t.take(W(`(?:auf\\s+|in\\s+|zur\\s+|bei\\s+|beim\\s+|im\\s+|vom\\s+|von\\s+|für\\s+|zu\\s+|zum\\s+)?(?:der\\s+|die\\s+|den\\s+|dem\\s+)?${pat}(?:[\\s-]*(?:einkaufs)?(?:liste|zettel))?`));
-      if (m) return s.id;
+      const re = new RegExp(
+        W(`(?:(?:auf|in|zur|zum|zu|bei|beim|im|vom|von|für|aus\\s+dem|aus\\s+der)\\s+)?(?:der|die|den|dem)?\\s*${pat}(?:[\\s-]*(?:einkaufs)?(?:liste|zettel))?`).source,
+        'gu',
+      );
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(l))) {
+        // führende Leerzeichen nicht mitzählen
+        const lead = m[0].length - m[0].trimStart().length;
+        if (!overlaps(m.index + lead, m[0].length - lead)) found.push({ index: m.index + lead, len: m[0].length - lead, storeId: s.id });
+      }
     }
   }
-  return null;
+  return found.sort((x, y) => x.index - y.index);
+}
+
+/** Füllwörter rund um Einkaufs-Befehle entfernen. */
+function cleanShopText(o: string): string {
+  const t = new Txt(o);
+  t.sub(/^\s*(?:bitte\s+)?(?:kauf(?:e|en)?|besorg(?:e|en)?|hol(?:e|en)?|wir\s+brauchen|brauchen\s+wir|ich\s+brauche|brauche|setz(?:e)?|schreib(?:e)?|pack(?:e)?|füg(?:e)?|bring(?:e)?\s+(?:bitte\s+)?mit|bring(?:e)?)(?![\p{L}])/u, ' ');
+  t.sub(W('(?:auf|in|zu|zur|zum)\\s+(?:die|den|der|meine|unsere|unserer)?\\s*(?:einkaufs)?(?:liste|zettel)|einkaufsliste|einkaufszettel|liste|zettel'), ' ');
+  t.sub(W('hinzufügen|hinzu|dazu|draufsetzen|drauf|setzen|schreiben|packen|kaufen|besorgen|holen|mitbringen|bitte|wir\\s+brauchen|brauchen\\s+wir'), ' ');
+  t.clean();
+  t.sub(/^(?:und|,)\s+|\s+(?:und|bei|beim|im|vom|von|aus|mit)\s*$|^(?:und|bei|beim|im|vom|von)$/u, ' ');
+  t.clean();
+  return t.o.replace(/^[\s,;:-]+|[\s,;:-]+$/g, '');
 }
 
 export const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -408,26 +443,42 @@ export function parse(raw: string, ctx: ParseContext): ParseResult {
   const storeMentioned = ctx.stores.some((s) => storeAliases(s).some((a) => W(a.split(/[\s-]+/).join('[\\s-]*')).test(l0)));
   if (shopWords.test(l0) || allGone || (!hasTime && (shopVerbs.test(l0) || (storeMentioned && W('bei|beim|im|vom|von|für|zum|zur').test(l0)))) || (ctx.shopContext && !hasTime && !W('termin|aufgabe|notiz').test(l0))) {
     if (allGone) {
-      const items = splitItems(t.o.slice(0, allGone[1].length));
+      const items = parseItems(t.o.slice(0, allGone[1].length)).map((d) => ({ ...d, storeId: ctx.currentStoreId }));
       return { kind: 'shop', items, storeId: ctx.currentStoreId };
     }
-    const storeId = takeStore(t, ctx.stores);
-    t.sub(/^(?:bitte\s+)?(?:kauf(?:e|en)?|besorg(?:e|en)?|hol(?:e|en)?|wir\s+brauchen|brauchen\s+wir|ich\s+brauche|brauche|setz(?:e)?|schreib(?:e)?|pack(?:e)?|füg(?:e)?)(?![\p{L}])/u, ' ');
-    t.sub(W('(?:auf|in|zu|zur|zum)\\s+(?:die|den|der|meine|unsere|unserer)?\\s*(?:einkaufs)?(?:liste|zettel)|einkaufsliste|einkaufszettel|liste|zettel'), ' ');
-    t.sub(W('hinzufügen|hinzu|dazu|draufsetzen|drauf|setzen|schreiben|packen|kaufen|besorgen|holen|bitte|noch|mal'), ' ');
-    t.sub(W('(?:bei|beim|im|vom|von)\\s*$'), ' ');
-    t.clean();
+    const mentions = findStores(t.l, ctx.stores);
+    const drafts: ShopDraft[] = [];
     let unknownStore: string | undefined;
-    if (!storeId) {
-      const m = t.l.match(/(?:^|\s)(?:auf\s+die|bei|beim|im)\s+(\S+)\s*$/u);
+    if (mentions.length === 0) {
+      let text = cleanShopText(t.o);
+      const m = text.toLowerCase().match(/(?:^|\s)(?:auf\s+die|bei|beim|im)\s+(\S+)\s*$/u);
       if (m) {
-        unknownStore = t.o.slice(t.o.length - m[1].length);
-        t.o = t.o.slice(0, t.o.length - m[0].length);
-        t.l = t.l.slice(0, t.l.length - m[0].length);
+        unknownStore = text.slice(text.length - m[1].length);
+        text = text.slice(0, text.length - m[0].length);
+      }
+      drafts.push(...parseItems(text).map((d) => ({ ...d, storeId: ctx.currentStoreId })));
+    } else {
+      // Welche Artikel gehören zu welchem Laden?
+      // "Milch bei Lidl und Shampoo bei dm" → Artikel stehen VOR dem Laden.
+      // "Bei Lidl Milch, bei dm Shampoo"   → Artikel stehen NACH dem Laden.
+      const before = cleanShopText(t.o.slice(0, mentions[0].index));
+      const following = before === '';
+      mentions.forEach((m, i) => {
+        const from = following ? m.index + m.len : i === 0 ? 0 : mentions[i - 1].index + mentions[i - 1].len;
+        const to = following ? (mentions[i + 1]?.index ?? t.o.length) : m.index;
+        const seg = cleanShopText(t.o.slice(from, to));
+        drafts.push(...parseItems(seg).map((d) => ({ ...d, storeId: m.storeId })));
+      });
+      if (!following) {
+        const last = mentions[mentions.length - 1];
+        const tail = cleanShopText(t.o.slice(last.index + last.len));
+        drafts.push(...parseItems(tail).map((d) => ({ ...d, storeId: last.storeId })));
       }
     }
-    const items = splitItems(t.o);
-    if (items.length) return { kind: 'shop', items, storeId: storeId ?? ctx.currentStoreId, unknownStore };
+    const items = drafts.filter((d) => d.text);
+    if (items.length) {
+      return { kind: 'shop', items, storeId: mentions[0]?.storeId ?? ctx.currentStoreId, unknownStore };
+    }
   }
 
   /* 5. Aufgabe */

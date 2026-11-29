@@ -2,13 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { PersonId } from './model/types';
 import { PEOPLE, PERSON } from './model/persons';
 import { setDevice, useDevice } from './data';
+import { SantaHat, Snow, useXmas } from './components/Festive';
 import { Ctx, type AppCtx, type SheetSpec, type View } from './components/AppContext';
 import { Icon } from './components/Icon';
 import { Heute } from './views/Heute';
 import { Monat, Woche } from './views/Kalender';
 import { Aufgaben, Einkauf, Notizen } from './views/Listen';
 import { Einstellungen, Mehr } from './views/Einstellungen';
-import { DaySheet, EventSheet, MealSheet, StoresSheet } from './sheets/Sheets';
+import { DaySheet, EventSheet, ItemSheet, MealSheet, StoresSheet } from './sheets/Sheets';
 import { VoiceSheet } from './sheets/VoiceSheet';
 
 const VIEWS: Record<View, () => JSX.Element> = {
@@ -33,7 +34,7 @@ function useWidth() {
 function Background() {
   return (
     <div className="bg" aria-hidden="true">
-      <i className="orb a" /><i className="orb b" /><i className="orb c" /><i className="orb d" />
+      <i className="orb a" /><i className="orb b" /><i className="orb c" /><i className="orb d" /><i className="orb e" /><i className="orb f" />
     </div>
   );
 }
@@ -61,7 +62,7 @@ function Onboarding() {
 }
 
 /** Schwebende Glas-Leiste mit gleitender Markierung. Nur Symbole, Beschriftung per aria-label. */
-function NavBar({ layout, view, go, onMic }: { layout: 'phone' | 'tablet'; view: View; go: (v: View) => void; onMic: () => void }) {
+function NavBar({ layout, view, go, onMic, xmas }: { layout: 'phone' | 'tablet'; view: View; go: (v: View) => void; onMic: () => void; xmas: boolean }) {
   const bar = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
   const tabs: [View, string, string][] =
@@ -98,6 +99,7 @@ function NavBar({ layout, view, go, onMic }: { layout: 'phone' | 'tablet'; view:
   const mic = (
     <button key="mic" className="mic" onClick={onMic} aria-label="Sprachbefehl">
       <Icon name="mic" />
+      {xmas && <SantaHat />}
     </button>
   );
   return (
@@ -119,6 +121,12 @@ export function App() {
   const [toastText, setToastText] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const mainRef = useRef<HTMLElement>(null);
+
+  const xmas = useXmas();
+
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-xmas', xmas);
+  }, [xmas]);
 
   // Hell/Dunkel
   useEffect(() => {
@@ -195,6 +203,7 @@ export function App() {
   return (
     <Ctx.Provider value={ctx}>
       <Background />
+      {xmas && <Snow />}
       <div className="topfade" aria-hidden="true" />
       <div id="app" className={layout}>
         <main ref={mainRef}>
@@ -202,7 +211,7 @@ export function App() {
             <Page />
           </div>
         </main>
-        <NavBar layout={layout} view={view} go={go} onMic={() => openSheet({ type: 'voice' })} />
+        <NavBar layout={layout} view={view} go={go} xmas={xmas} onMic={() => openSheet({ type: 'voice' })} />
       </div>
       {s && (
         <div id="sheetWrap" className={closing ? 'closing' : ''}>
@@ -213,6 +222,7 @@ export function App() {
             {s.type === 'meal' && <MealSheet key={s.date} date={s.date} />}
             {s.type === 'day' && <DaySheet date={s.date} />}
             {s.type === 'stores' && <StoresSheet />}
+            {s.type === 'item' && <ItemSheet key={s.id} id={s.id} />}
             {s.type === 'voice' && <VoiceSheet mode={s.mode} storeId={s.storeId} />}
           </div>
         </div>

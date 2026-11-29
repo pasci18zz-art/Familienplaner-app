@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { BackupFile } from '../model/types';
 import { PEOPLE, PERSON, pv } from '../model/persons';
-import { repo, setDevice, useDevice, type DeviceMode, type ThemeMode } from '../data';
+import { repo, setDevice, useDevice, type DeviceMode, type ThemeMode, type XmasMode } from '../data';
 import { useApp, type View } from '../components/AppContext';
 import { Icon } from '../components/Icon';
 
@@ -97,6 +97,14 @@ export function Einstellungen() {
             onChange={(v) => setDevice({ theme: v })}
             options={[['auto', 'Wie das Handy'], ['light', 'Hell'], ['dark', 'Dunkel']]}
           />
+          <div className="label" style={{ marginTop: 4 }}>Weihnachtsmodus</div>
+          <Seg<XmasMode>
+            label="Weihnachtsmodus"
+            value={dev.xmas}
+            onChange={(v) => setDevice({ xmas: v })}
+            options={[['auto', 'In der Adventszeit'], ['on', 'An'], ['off', 'Aus']]}
+          />
+          <div className="muted small">Schnee, Lichterkette, Adventskranz und Mütze auf dem Mikrofon.</div>
           <div className="setrow">
             <div><div style={{ fontWeight: 600 }}>Neue Termine privat</div><div className="muted small">Andere sehen dann nur „Belegt“</div></div>
             <button className="switch" role="switch" aria-checked={dev.privateDefault} aria-label="Neue Termine privat" onClick={() => setDevice({ privateDefault: !dev.privateDefault })} />

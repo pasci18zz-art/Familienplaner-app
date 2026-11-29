@@ -17,7 +17,9 @@ Technik: React + TypeScript + Vite, verpackt mit Capacitor 8. Die APK baut GitHu
 | 3 | Schulferien Hessen (OpenHolidays), Verknüpfung mit School OS | offen |
 | 4 | Sprachbefehle: Android-Spracherkennung (eigener Baustein `native/android/SprachePlugin.java`), Regelparser mit Tests, Bestätigungskarte | fertig |
 | 4 | Push, Ecowitt, OneDrive-Backup | offen |
-| – | Design wie Geld-/Schulplaner-App: Milchglas, schwebende Leiste, Hell/Dunkel | fertig |
+| – | Design wie Geld-/Schulplaner-App: Milchglas, bunter Hintergrund, schwebende Leiste, Hell/Dunkel | fertig |
+| – | Weihnachtsmodus (Schnee, Lichterkette, Adventskranz), abschaltbar | fertig |
+| – | Einkauf mit Menge, Einheit, Preis und Laden pro Artikel (auch per Sprache), Summe | fertig |
 | – | Abgleich zwischen Geräten (Firebase oder OneDrive) | offen, Entscheidung steht aus |
 
 **Wichtig:** Solange der Abgleich fehlt, speichert jedes Gerät nur seine eigenen Einträge.

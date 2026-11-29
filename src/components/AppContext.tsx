@@ -8,6 +8,7 @@ export type SheetSpec =
   | { type: 'meal'; date: string }
   | { type: 'day'; date: string }
   | { type: 'stores' }
+  | { type: 'item'; id: string }
   | { type: 'voice'; mode?: 'shop' | 'note'; storeId?: string };
 
 export interface AppCtx {
