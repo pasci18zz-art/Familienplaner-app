@@ -114,6 +114,30 @@ edit(join(RES, 'values/styles.xml'), (s) =>
       ),
 );
 
-// 4. Nur Hochformat/Querformat je nach Gerät: nichts erzwingen (Tablet an der Wand meist quer).
+// 4. Eigene Android-Bausteine (Spracherkennung) einbauen
+const JAVA_DIR = join(ROOT, 'src/main/java/de/familie/planer');
+mkdirSync(JAVA_DIR, { recursive: true });
+for (const f of readdirSync('native/android')) {
+  writeFileSync(join(JAVA_DIR, f), readFileSync(join('native/android', f), 'utf8'));
+  console.log(`Eingebaut: ${f}`);
+}
+
+// 5. Berechtigungen: Mikrofon + Zugriff auf den Spracherkennungsdienst (ab Android 11 nötig)
+edit(join(ROOT, 'src/main/AndroidManifest.xml'), (s) => {
+  let out = s;
+  if (!out.includes('android.permission.RECORD_AUDIO')) {
+    out = out.replace(
+      '<uses-permission android:name="android.permission.INTERNET" />',
+      '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
+    );
+  }
+  if (!out.includes('android.speech.RecognitionService')) {
+    out = out.replace(
+      '</manifest>',
+      '    <queries>\n        <intent>\n            <action android:name="android.speech.RecognitionService" />\n        </intent>\n    </queries>\n</manifest>',
+    );
+  }
+  return out;
+});
 
 console.log('Android-Projekt angepasst.');

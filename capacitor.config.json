@@ -7,6 +7,6 @@
   },
   "plugins": {
     "CapacitorHttp": { "enabled": true },
-    "SystemBars": { "style": "LIGHT" }
+    "SystemBars": { "style": "DEFAULT" }
   }
 }

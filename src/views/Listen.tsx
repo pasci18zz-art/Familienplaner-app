@@ -110,7 +110,7 @@ export function Einkauf() {
             enterKeyHint="done"
           />
           <button className="iconbtn" type="submit" aria-label="Hinzufügen" style={{ background: 'var(--bg)' }}><Icon name="plus" /></button>
-          <button type="button" className="mic-s" onClick={() => openSheet({ type: 'voice', prefill: ` auf die ${current.name}-Liste` })} aria-label="Per Sprache hinzufügen">
+          <button type="button" className="mic-s" onClick={() => openSheet({ type: 'voice', mode: 'shop', storeId: current.id })} aria-label="Per Sprache hinzufügen">
             <Icon name="mic" />
           </button>
         </form>
@@ -221,7 +221,7 @@ export function Notizen() {
         <label className="label" htmlFor="note-new">Neue Notiz</label>
         <textarea id="note-new" value={text} onChange={(e) => setText(e.target.value)} placeholder="z. B. Schlüssel liegt bei Oma" />
         <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <button className="btn" type="button" onClick={() => openSheet({ type: 'voice', prefill: 'Notiz ' })}><Icon name="mic" size="s" />Sprechen</button>
+          <button className="btn" type="button" onClick={() => openSheet({ type: 'voice', mode: 'note' })}><Icon name="mic" size="s" />Sprechen</button>
           <button className="btn primary" type="submit"><Icon name="pin" size="s" />Anpinnen</button>
         </div>
       </form>

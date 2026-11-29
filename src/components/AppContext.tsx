@@ -8,7 +8,7 @@ export type SheetSpec =
   | { type: 'meal'; date: string }
   | { type: 'day'; date: string }
   | { type: 'stores' }
-  | { type: 'voice'; prefill?: string };
+  | { type: 'voice'; mode?: 'shop' | 'note'; storeId?: string };
 
 export interface AppCtx {
   me: PersonId;

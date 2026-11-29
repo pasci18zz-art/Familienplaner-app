@@ -15,8 +15,9 @@ Technik: React + TypeScript + Vite, verpackt mit Capacitor 8. Die APK baut GitHu
 | 2 | Erinnerungen, Morgen-Zusammenfassung, Bildschirm-an, Nachtmodus, Samsung-Akku-Hinweis | offen |
 | 3 | Aufgaben, Pinnwand, wöchentliche Termine, private Termine, Feiertage Hessen | fertig |
 | 3 | Schulferien Hessen (OpenHolidays), Verknüpfung mit School OS | offen |
-| 4 | Sprachbefehle per Text/Tastatur-Diktat mit Bestätigungskarte | fertig |
-| 4 | Echte Android-Spracherkennung, Push, Ecowitt, OneDrive-Backup | offen |
+| 4 | Sprachbefehle: Android-Spracherkennung (eigener Baustein `native/android/SprachePlugin.java`), Regelparser mit Tests, Bestätigungskarte | fertig |
+| 4 | Push, Ecowitt, OneDrive-Backup | offen |
+| – | Design wie Geld-/Schulplaner-App: Milchglas, schwebende Leiste, Hell/Dunkel | fertig |
 | – | Abgleich zwischen Geräten (Firebase oder OneDrive) | offen, Entscheidung steht aus |
 
 **Wichtig:** Solange der Abgleich fehlt, speichert jedes Gerät nur seine eigenen Einträge.
@@ -49,6 +50,7 @@ Schlüssels heißt einmal deinstallieren und neu installieren.
 npm install
 npm run dev        # im Browser: http://localhost:5173
 npm run build      # Typprüfung + Build nach dist/
+npm test           # Tests für den Sprach-Parser
 ```
 
 Android lokal (braucht Android Studio): `npx cap add android && npx cap sync android && node scripts/patch-android.mjs`, dann `npx cap open android`.

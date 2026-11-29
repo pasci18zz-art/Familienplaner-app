@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import type { BackupFile } from '../model/types';
 import { PEOPLE, PERSON, pv } from '../model/persons';
-import { repo, setDevice, useDevice, type DeviceMode } from '../data';
+import { repo, setDevice, useDevice, type DeviceMode, type ThemeMode } from '../data';
 import { useApp, type View } from '../components/AppContext';
 import { Icon } from '../components/Icon';
 
 export function Mehr() {
   const { go } = useApp();
-  const item = (v: View, icon: string, title: string, desc: string) => (
-    <button onClick={() => go(v)}>
-      <Icon name={icon} />
+  const item = (v: View, icon: string, title: string, desc: string, tint: string) => (
+    <button onClick={() => go(v)} className={tint}>
+      <span className="ic"><Icon name={icon} /></span>
       <span><span style={{ display: 'block' }}>{title}</span><span className="muted">{desc}</span></span>
       <Icon name="chevR" />
     </button>
@@ -18,10 +18,10 @@ export function Mehr() {
     <>
       <div className="pagehead"><h1 className="h1">Mehr</h1></div>
       <div className="menu">
-        {item('monat', 'month', 'Monat', 'Monatsübersicht mit Feiertagen')}
-        {item('aufgaben', 'todo', 'Aufgaben', 'Persönliche Listen, für alle sichtbar')}
-        {item('notizen', 'notes', 'Pinnwand', 'Gemeinsame Notizen')}
-        {item('einstellungen', 'settings', 'Einstellungen', 'Profil, Gerät, Sicherung')}
+        {item('monat', 'month', 'Monat', 'Monatsübersicht mit Feiertagen', 'tint-blue')}
+        {item('aufgaben', 'todo', 'Aufgaben', 'Persönliche Listen, für alle sichtbar', 'tint-violet')}
+        {item('notizen', 'pin', 'Pinnwand', 'Gemeinsame Notizen', 'tint-coral')}
+        {item('einstellungen', 'settings', 'Einstellungen', 'Profil, Design, Sicherung', 'tint-sky')}
       </div>
     </>
   );
@@ -90,6 +90,13 @@ export function Einstellungen() {
             options={[['auto', 'Automatisch'], ['phone', 'Handy'], ['tablet', 'Tablet']]}
           />
           <div className="muted small">„Automatisch“ nimmt ab 900 Pixel Breite das Wohnzimmer-Layout.</div>
+          <div className="label" style={{ marginTop: 4 }}>Design</div>
+          <Seg<ThemeMode>
+            label="Design"
+            value={dev.theme}
+            onChange={(v) => setDevice({ theme: v })}
+            options={[['auto', 'Wie das Handy'], ['light', 'Hell'], ['dark', 'Dunkel']]}
+          />
           <div className="setrow">
             <div><div style={{ fontWeight: 600 }}>Neue Termine privat</div><div className="muted small">Andere sehen dann nur „Belegt“</div></div>
             <button className="switch" role="switch" aria-checked={dev.privateDefault} aria-label="Neue Termine privat" onClick={() => setDevice({ privateDefault: !dev.privateDefault })} />
@@ -112,7 +119,7 @@ export function Einstellungen() {
 
         <section className="card setsec">
           <div className="row"><Icon name="info" /><span className="h2">Über die App</span></div>
-          <div className="muted small">Familienplaner {__APP_VERSION__}. Wetter: Deutscher Wetterdienst über Bright Sky. Feiertage: Hessen, berechnet. Schulferien, Erinnerungen und echte Spracherkennung folgen in den nächsten Phasen.</div>
+          <div className="muted small">Familienplaner {__APP_VERSION__}. Wetter: Deutscher Wetterdienst über Bright Sky. Feiertage: Hessen, berechnet. Sprachbefehle über die Android-Spracherkennung. Schulferien und Erinnerungen folgen in den nächsten Phasen.</div>
         </section>
       </div>
     </>

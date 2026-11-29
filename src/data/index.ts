@@ -40,15 +40,17 @@ export async function seedIfEmpty(owner: PersonId) {
 /* ---------- Einstellungen nur für dieses Gerät (werden nicht synchronisiert) ---------- */
 
 export type DeviceMode = 'auto' | 'phone' | 'tablet';
+export type ThemeMode = 'auto' | 'light' | 'dark';
 export interface DeviceSettings {
   me: PersonId | null;
   mode: DeviceMode;
+  theme: ThemeMode;
   privateDefault: boolean;
   lastStore: string | null;
 }
 
 const DEVICE_KEY = 'device';
-let device: DeviceSettings = { me: null, mode: 'auto', privateDefault: false, lastStore: null };
+let device: DeviceSettings = { me: null, mode: 'auto', theme: 'auto', privateDefault: false, lastStore: null };
 const deviceListeners = new Set<() => void>();
 
 export async function loadDevice() {
